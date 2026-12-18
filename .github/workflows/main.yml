@@ -1,7 +1,6 @@
 name: Build VEOX AI APK
 
-on:
-workflow_dispatch:
+on: [workflow_dispatch]
 
 jobs:
 build:
@@ -24,11 +23,20 @@ steps:
       mkdir -p project
       unzip -o veox-ai.zip -d project
 
+  - name: Find Gradle Project
+    run: |
+      GRADLEW=$(find project -type f -name gradlew | head -n 1)
+      if [ -z "$GRADLEW" ]; then
+        echo "ERROR: gradlew not found"
+        exit 1
+      fi
+      echo "GRADLE_DIR=$(dirname "$GRADLEW")" >> $GITHUB_ENV
+
   - name: Generate Debug Keystore
     run: |
-      cd project
+      mkdir -p "$HOME/.android"
       keytool -genkeypair -v \
-        -keystore debug.keystore \
+        -keystore "$HOME/.android/debug.keystore" \
         -storepass android \
         -alias androiddebugkey \
         -keypass android \
@@ -39,13 +47,13 @@ steps:
 
   - name: Build VEOX AI APK
     run: |
-      cd project
-      chmod +x gradlew
+      chmod +x "$GRADLE_DIR/gradlew"
+      cd "$GRADLE_DIR"
       ./gradlew assembleDebug
 
   - name: Upload VEOX AI APK
     uses: actions/upload-artifact@v4
     with:
       name: VEOX-AI-APK
-      path: project/app/build/outputs/apk/debug/*.apk
+      path: project/**/build/outputs/apk/debug/*.apk
       if-no-files-found: error
