@@ -1,8 +1,7 @@
 
 name: Build VEOX AI APK
 
-on:
-  workflow_dispatch:
+on: [workflow_dispatch]
 
 jobs:
   build:
@@ -34,11 +33,41 @@ jobs:
           fi
           echo "GRADLE_DIR=$(dirname "$GRADLEW")" >> $GITHUB_ENV
 
+      - name: Disable unused Google Services plugin
+        run: |
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+
+          app = Path("project/app/build.gradle.kts")
+          root = Path("project/build.gradle.kts")
+
+          for file in (app, root):
+              text = file.read_text()
+
+              text = re.sub(
+                  r'^import com\.google\.gms\.googleservices\.GoogleServicesPlugin\.MissingGoogleServicesStrategy\s*\n',
+                  '', text, flags=re.M
+              )
+
+              text = re.sub(
+                  r'^\s*alias\(libs\.plugins\.google\.services\)(?:\s+apply false)?\s*\n',
+                  '', text, flags=re.M
+              )
+
+              text = re.sub(
+                  r'googleServices\s*\{\s*missingGoogleServicesStrategy\s*=\s*MissingGoogleServicesStrategy\.WARN\s*\}',
+                  '', text
+              )
+
+              file.write_text(text)
+          PY
+
       - name: Generate Debug Keystore
         run: |
-          mkdir -p "$HOME/.android"
+          PROJECT_DIR="$(dirname "$GRADLE_DIR")"
           keytool -genkeypair -v \
-            -keystore "$HOME/.android/debug.keystore" \
+            -keystore "$PROJECT_DIR/debug.keystore" \
             -storepass android \
             -alias androiddebugkey \
             -keypass android \
