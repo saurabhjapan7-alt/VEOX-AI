@@ -1,0 +1,51 @@
+name: Build VEOX AI APK
+
+on:
+workflow_dispatch:
+
+jobs:
+build:
+runs-on: ubuntu-latest
+
+steps:
+  - name: Checkout repository
+    uses: actions/checkout@v6
+    with:
+      ref: main
+
+  - name: Setup Java
+    uses: actions/setup-java@v4
+    with:
+      distribution: temurin
+      java-version: '17'
+
+  - name: Extract VEOX AI project
+    run: |
+      mkdir -p project
+      unzip -o veox-ai.zip -d project
+
+  - name: Generate Debug Keystore
+    run: |
+      cd project
+      keytool -genkeypair -v \
+        -keystore debug.keystore \
+        -storepass android \
+        -alias androiddebugkey \
+        -keypass android \
+        -keyalg RSA \
+        -keysize 2048 \
+        -validity 10000 \
+        -dname "CN=Android Debug,O=Android,C=US"
+
+  - name: Build VEOX AI APK
+    run: |
+      cd project
+      chmod +x gradlew
+      ./gradlew assembleDebug
+
+  - name: Upload VEOX AI APK
+    uses: actions/upload-artifact@v4
+    with:
+      name: VEOX-AI-APK
+      path: project/app/build/outputs/apk/debug/*.apk
+      if-no-files-found: error
